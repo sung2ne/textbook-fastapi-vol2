@@ -14,3 +14,4 @@ passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
 pillow==13.0.0
 httpx==0.28.1
+gunicorn==27.0.1
