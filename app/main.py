@@ -16,6 +16,7 @@ from app.routers.admin import categories as admin_categories
 from app.routers.admin import products as admin_products
 from app.routers import auth
 from app.routers import mypage
+from app.routers import cart
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -91,3 +92,5 @@ async def health():
 app.include_router(auth.router)
 
 app.include_router(mypage.router)
+
+app.include_router(cart.router)
