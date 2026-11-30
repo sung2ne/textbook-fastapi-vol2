@@ -25,6 +25,7 @@ from app.routers.admin import orders as admin_orders
 from app.routers import webhook
 from app.routers.admin import auth as admin_auth
 from app.routers.admin import dashboard as admin_dashboard
+from app.routers.admin import users as admin_users
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -117,3 +118,5 @@ app.include_router(webhook.router)
 app.include_router(admin_auth.router)
 
 app.include_router(admin_dashboard.router)
+
+app.include_router(admin_users.router)

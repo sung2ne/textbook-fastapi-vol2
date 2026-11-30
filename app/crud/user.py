@@ -2,6 +2,8 @@ from datetime import datetime
 
 from sqlmodel import Session, select
 from app.models import User, UserCreate, Address, AddressCreate
+from sqlmodel import func
+from app.models import User, UserRole
 
 def get_user_by_email(session: Session, email: str) -> User | None:
     """이메일로 회원 조회"""
@@ -53,3 +55,45 @@ def create_address(session: Session, user_id: int, address_create: AddressCreate
     session.commit()
     session.refresh(address)
     return address
+
+def get_all_users(
+    session: Session,
+    search: str | None = None,
+    skip: int = 0,
+    limit: int = 20
+) -> list[User]:
+    """전체 회원 목록"""
+    statement = select(User).order_by(User.created_at.desc())
+
+    if search:
+        statement = statement.where(
+            User.email.contains(search) | User.name.contains(search)
+        )
+
+    statement = statement.offset(skip).limit(limit)
+    return session.exec(statement).all()
+
+def count_users(session: Session, search: str | None = None) -> int:
+    """회원 수"""
+    statement = select(func.count(User.id))
+    if search:
+        statement = statement.where(
+            User.email.contains(search) | User.name.contains(search)
+        )
+    return session.exec(statement).one()
+
+def update_user_status(session: Session, user: User, is_active: bool) -> User:
+    """회원 상태 변경"""
+    user.is_active = is_active
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+def update_user_role(session: Session, user: User, role: UserRole) -> User:
+    """회원 역할 변경"""
+    user.role = role
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
