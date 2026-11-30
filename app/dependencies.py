@@ -4,8 +4,10 @@ from fastapi import Request, Depends, HTTPException
 from sqlmodel import Session
 from app.database import get_session
 from app.services.session import get_session as get_user_session
+from app.services.cart_session import get_cart_session_id
 from app.crud import user as user_crud
-from app.models import User, UserRole
+from app.crud import cart as cart_crud
+from app.models import User, UserRole, Cart
 from app.templating import templates
 
 async def get_current_user_optional(
@@ -50,6 +52,32 @@ async def get_current_admin_user(
         raise HTTPException(status_code=403, detail="권한이 없습니다")
     return user
 
+async def get_current_cart(
+    request: Request,
+    session: Session = Depends(get_session),
+    user: User | None = Depends(get_current_user_optional)
+) -> Cart | None:
+    """현재 장바구니"""
+    if user:
+        return cart_crud.get_or_create_cart(session, user_id=user.id)
+
+    session_id = get_cart_session_id(request)
+    if session_id:
+        try:
+            return cart_crud.get_or_create_cart(session, session_id=session_id)
+        except Exception:
+            return None
+
+    return None
+
+async def get_cart_count(
+    cart: Cart | None = Depends(get_current_cart)
+) -> int:
+    """장바구니 상품 수"""
+    if not cart:
+        return 0
+    return cart.total_quantity
+
 class UserTemplates:
     """요청 하나에서 쓰는 템플릿 도우미 - 로그인 사용자 정보를 context에 합쳐 렌더링"""
 
@@ -71,7 +99,8 @@ class UserTemplates:
         )
 
 async def get_templates(
-    user: User | None = Depends(get_current_user_optional)
+    user: User | None = Depends(get_current_user_optional),
+    cart_count: int = Depends(get_cart_count)
 ) -> UserTemplates:
     """요청마다 새 UserTemplates를 만들어 돌려줌"""
-    return UserTemplates(user)
+    return UserTemplates(user, cart_count)

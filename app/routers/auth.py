@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
@@ -5,14 +7,15 @@ from sqlmodel import Session
 
 from app.database import get_session
 from app.dependencies import get_templates, get_current_user_optional
-from app.models import UserCreate
-from app.services.auth import register_user, AuthError
-from app.services.utils import normalize_phone
+from app.models import UserCreate, UserLogin
+from app.services.auth import register_user, authenticate_user, AuthError
+from app.services.utils import normalize_phone, safe_next
 from app.services.validation import form_errors
-from app.models import UserLogin
-from app.services.auth import authenticate_user, AuthError
 from app.services.session import create_session, destroy_session
-from app.services.utils import safe_next
+from app.services.cart_session import get_cart_session_id, clear_cart_session_cookie
+from app.crud import cart as cart_crud
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
 
@@ -142,6 +145,29 @@ async def login(
         # 세션 생성
         response = RedirectResponse(url=next, status_code=303)
         create_session(response, user.id)
+
+        # 비회원 장바구니 병합
+        guest_session_id = get_cart_session_id(request)
+        if guest_session_id:
+            try:
+                guest_cart = cart_crud.get_or_create_cart(
+                    session,
+                    session_id=guest_session_id
+                )
+                if guest_cart.items:
+                    user_cart = cart_crud.get_or_create_cart(
+                        session,
+                        user_id=user.id
+                    )
+                    cart_crud.merge_carts(session, user_cart, guest_cart)
+
+                # 세션 쿠키 삭제
+                clear_cart_session_cookie(response)
+            except Exception:
+                # 병합 실패해도 로그인은 진행하되, 실패한 트랜잭션을 되돌리고 기록을 남김
+                session.rollback()
+                logger.exception("장바구니 병합 실패")
+
         return response
 
     except AuthError as e:

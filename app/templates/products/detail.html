@@ -82,7 +82,7 @@
             <!-- 버튼 -->
             <div class="d-grid gap-2">
                 <button class="btn btn-primary btn-lg" {% if product.stock == 0 %}disabled{% endif %}
-                        onclick="addToCart({{ product.id }})">
+                        onclick="addToCart({{ product.id }}, Number(document.getElementById('quantity').value))">
                     장바구니 담기
                 </button>
             </div>
