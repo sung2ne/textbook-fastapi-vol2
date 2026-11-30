@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.templating import templates
+from fastapi import Request
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -49,3 +50,27 @@ async def home(request: Request):
 async def health():
     """헬스 체크"""
     return {"status": "ok"}
+
+@app.get("/hello/{name}")
+async def hello(request: Request, name: str):
+    return templates.TemplateResponse(
+        request,
+        "hello.html",
+        {
+            "name": name,
+            "items": ["사과", "바나나", "오렌지"]
+        }
+    )
+
+@app.get("/products")
+async def product_list(request: Request):
+    products = [
+        {"id": 1, "name": "티셔츠", "price": 29000, "stock": 50},
+        {"id": 2, "name": "청바지", "price": 59000, "stock": 30},
+        {"id": 3, "name": "모자", "price": 15000, "stock": 0},
+    ]
+    return templates.TemplateResponse(
+        request,
+        "products.html",
+        {"products": products}
+    )
