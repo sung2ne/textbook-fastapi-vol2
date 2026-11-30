@@ -5,6 +5,7 @@ from app.models import Order, OrderItem, OrderStatus, Payment
 from app.models import Order, OrderStatus
 from sqlmodel import Session, update
 from app.models import Order, OrderStatus, PaymentStatus, Product
+from sqlmodel import func
 
 def create_order(
     session: Session,
@@ -148,3 +149,32 @@ def cancel_order(session: Session, order: Order) -> Order:
     session.commit()
     session.refresh(order)
     return order
+
+def get_all_orders(
+    session: Session,
+    status: OrderStatus | None = None,
+    skip: int = 0,
+    limit: int = 20
+) -> list[Order]:
+    """전체 주문 목록"""
+    statement = (
+        select(Order)
+        .options(selectinload(Order.items))
+        .order_by(Order.created_at.desc())
+    )
+
+    if status:
+        statement = statement.where(Order.status == status)
+
+    statement = statement.offset(skip).limit(limit)
+    return session.exec(statement).all()
+
+def count_orders(
+    session: Session,
+    status: OrderStatus | None = None
+) -> int:
+    """주문 수"""
+    statement = select(func.count(Order.id))
+    if status:
+        statement = statement.where(Order.status == status)
+    return session.exec(statement).one()
