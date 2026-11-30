@@ -1,7 +1,11 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field, Relationship
 from enum import Enum
+
+if TYPE_CHECKING:
+    from app.models.order import Order
 
 class UserRole(str, Enum):
     """회원 역할"""
@@ -25,7 +29,8 @@ class User(UserBase, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     last_login_at: datetime | None = None
 
-    # 관계 (주문과의 관계는 PART 06 Ch 01에서 더합니다)
+    # 관계
+    orders: list["Order"] = Relationship(back_populates="user")
     addresses: list["Address"] = Relationship(back_populates="user")
 
 class UserCreate(SQLModel):
