@@ -21,6 +21,8 @@ from app.routers.cart import page_router as cart_page_router
 from app.routers import checkout
 from app.routers import orders
 from app.routers import payment
+from app.routers.admin import orders as admin_orders
+from app.routers import webhook
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -106,3 +108,6 @@ app.include_router(checkout.router)
 app.include_router(orders.router)
 
 app.include_router(payment.router)
+
+app.include_router(admin_orders.router)
+app.include_router(webhook.router)

@@ -5,8 +5,9 @@ from sqlmodel import Session
 from app.database import get_session
 from app.dependencies import get_templates, get_current_user
 from app.crud import order as order_crud
-from app.models import User, OrderStatus
+from app.models import User, OrderStatus, PaymentStatus
 from app.services.order_validation import validate_order_access, validate_order_cancellable, OrderAccessError
+from app.services.toss import cancel_payment
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -76,6 +77,25 @@ async def cancel_order(
         validate_order_cancellable(order)
     except OrderAccessError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    # 결제가 완료된 주문은 PG사 결제도 취소 (결제 대기 중인 주문은 취소할 결제가 없습니다)
+    if (order.payment and order.payment.payment_key
+            and order.payment.status == PaymentStatus.COMPLETED):
+        result = await cancel_payment(
+            order.payment.payment_key,
+            "고객 요청에 의한 취소"
+        )
+
+        if not result["success"]:
+            error = result["error"]
+            raise HTTPException(
+                status_code=400,
+                detail=f"결제 취소 실패: {error.get('message')}"
+            )
+
+        # 결제 상태 업데이트 (아래 cancel_order가 주문 상태와 함께 커밋합니다)
+        order.payment.status = PaymentStatus.CANCELLED
+        session.add(order.payment)
 
     order_crud.cancel_order(session, order)
 

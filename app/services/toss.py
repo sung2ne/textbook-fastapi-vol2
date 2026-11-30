@@ -99,3 +99,18 @@ async def cancel_payment(payment_key: str, cancel_reason: str) -> dict:
 async def get_payment(payment_key: str) -> dict:
     """결제 조회"""
     return await request_toss("GET", f"/payments/{quote(payment_key, safe='')}")
+
+async def partial_cancel_payment(
+    payment_key: str,
+    cancel_reason: str,
+    cancel_amount: int
+) -> dict:
+    """부분 취소"""
+    return await request_toss(
+        "POST",
+        f"/payments/{quote(payment_key, safe='')}/cancel",
+        payload={
+            "cancelReason": cancel_reason,
+            "cancelAmount": cancel_amount
+        }
+    )
