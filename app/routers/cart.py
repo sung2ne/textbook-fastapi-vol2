@@ -9,6 +9,13 @@ from app.dependencies import get_current_user_optional
 from app.crud import cart as cart_crud, product as product_crud
 from app.models import Cart, User
 from app.schemas.cart import AddToCartRequest, UpdateCartItemRequest, MAX_ITEM_QUANTITY
+from fastapi import APIRouter, Depends, Request, Form, HTTPException
+from fastapi.responses import RedirectResponse
+from app.dependencies import get_templates, get_current_cart
+from app.crud import cart as cart_crud
+from app.models import Cart
+from app.schemas.cart import MAX_ITEM_QUANTITY
+from app.services.shipping import calculate_shipping_fee, get_free_shipping_remaining
 
 router = APIRouter(prefix="/api/cart", tags=["cart-api"])
 
@@ -125,3 +132,69 @@ async def remove_cart_item(
 
     cart_crud.remove_from_cart(session, item)
     return {"success": True, "message": "삭제되었습니다"}
+
+# 페이지 라우터
+page_router = APIRouter(tags=["cart-page"])
+
+@page_router.get("/cart")
+async def cart_page(
+    request: Request,
+    templates = Depends(get_templates),
+    cart: Cart | None = Depends(get_current_cart)
+):
+    """장바구니 페이지"""
+    total_price = cart.total_price if cart else 0
+
+    return templates.TemplateResponse(
+        request,
+        "cart/index.html",
+        {
+            "cart": cart,
+            "max_quantity": MAX_ITEM_QUANTITY,
+            "shipping_fee": calculate_shipping_fee(total_price),
+            "free_shipping_remaining": get_free_shipping_remaining(total_price)
+        }
+    )
+
+@page_router.post("/cart/update/{item_id}")
+async def update_item_form(
+    item_id: int,
+    quantity: int = Form(..., ge=0, le=MAX_ITEM_QUANTITY),
+    session: Session = Depends(get_session),
+    cart: Cart | None = Depends(get_current_cart)
+):
+    """수량 변경 (폼)"""
+    # 내 장바구니에 담긴 항목만 바꿀 수 있습니다
+    item = cart_crud.get_cart_item(session, cart, item_id) if cart else None
+    if not item:
+        raise HTTPException(status_code=404, detail="상품을 찾을 수 없습니다")
+
+    if quantity > item.product.stock:
+        raise HTTPException(status_code=400, detail="재고가 부족합니다")
+
+    cart_crud.update_cart_item(session, item, quantity)
+    return RedirectResponse(url="/cart", status_code=303)
+
+@page_router.post("/cart/remove/{item_id}")
+async def remove_item_form(
+    item_id: int,
+    session: Session = Depends(get_session),
+    cart: Cart | None = Depends(get_current_cart)
+):
+    """상품 삭제 (폼)"""
+    item = cart_crud.get_cart_item(session, cart, item_id) if cart else None
+    if not item:
+        raise HTTPException(status_code=404, detail="상품을 찾을 수 없습니다")
+
+    cart_crud.remove_from_cart(session, item)
+    return RedirectResponse(url="/cart", status_code=303)
+
+@page_router.post("/cart/clear")
+async def clear_cart_form(
+    session: Session = Depends(get_session),
+    cart: Cart | None = Depends(get_current_cart)
+):
+    """장바구니 비우기"""
+    if cart:
+        cart_crud.clear_cart(session, cart)
+    return RedirectResponse(url="/cart", status_code=303)

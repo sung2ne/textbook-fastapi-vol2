@@ -17,6 +17,7 @@ from app.routers.admin import products as admin_products
 from app.routers import auth
 from app.routers import mypage
 from app.routers import cart
+from app.routers.cart import page_router as cart_page_router
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -94,3 +95,5 @@ app.include_router(auth.router)
 app.include_router(mypage.router)
 
 app.include_router(cart.router)
+
+app.include_router(cart_page_router)
