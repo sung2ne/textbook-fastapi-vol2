@@ -1,12 +1,77 @@
+from urllib.parse import quote
+
+from fastapi import Request, Depends, HTTPException
+from sqlmodel import Session
+from app.database import get_session
+from app.services.session import get_session as get_user_session
+from app.crud import user as user_crud
+from app.models import User, UserRole
 from app.templating import templates
 
-def get_templates():
-    """라우터가 템플릿을 받는 의존성 (PART 04에서 로그인 정보를 채우는 판으로 바뀝니다)"""
-    return templates
+async def get_current_user_optional(
+    request: Request,
+    session: Session = Depends(get_session)
+) -> User | None:
+    """현재 사용자 (로그인 선택)"""
+    user_session = get_user_session(request)
+    if not user_session:
+        return None
 
-# 임시 - PART 04 완성 전
-# ⚠️ 경고: 이 함수는 인증 없이 모든 요청을 허용합니다.
-# PART 04가 완성되면 반드시 실제 인증 로직으로 교체하세요.
-# 절대 이 상태로 프로덕션에 배포하지 마세요.
-async def get_current_admin_user():
-    return {"username": "admin"}  # 인증 구현 전 임시 반환
+    user_id = user_session.get("user_id")
+    if not user_id:
+        return None
+
+    user = user_crud.get_user(session, user_id)
+    # 비활성화된 회원은 이미 받은 쿠키가 있어도 로그인하지 않은 것으로 취급
+    if user is None or not user.is_active:
+        return None
+    return user
+
+async def get_current_user(
+    request: Request,
+    user: User | None = Depends(get_current_user_optional)
+) -> User:
+    """현재 사용자 (로그인 필수) - 비로그인이면 로그인 페이지로 이동"""
+    if not user:
+        target = request.url.path
+        if request.url.query:
+            target += f"?{request.url.query}"
+        raise HTTPException(
+            status_code=303,
+            headers={"Location": f"/login?next={quote(target, safe='')}"}
+        )
+    return user
+
+async def get_current_admin_user(
+    user: User = Depends(get_current_user)
+) -> User:
+    """관리자 사용자"""
+    if user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="권한이 없습니다")
+    return user
+
+class UserTemplates:
+    """요청 하나에서 쓰는 템플릿 도우미 - 로그인 사용자 정보를 context에 합쳐 렌더링"""
+
+    def __init__(self, user: User | None, cart_count: int = 0):
+        self.user = user
+        self.cart_count = cart_count
+
+    def TemplateResponse(self, request: Request, name: str, context: dict | None = None, **kwargs):
+        merged = {
+            "current_user": self.user,
+            "cart_count": self.cart_count,
+            **(context or {}),
+        }
+        return templates.TemplateResponse(
+            request,
+            name,
+            merged,
+            **kwargs
+        )
+
+async def get_templates(
+    user: User | None = Depends(get_current_user_optional)
+) -> UserTemplates:
+    """요청마다 새 UserTemplates를 만들어 돌려줌"""
+    return UserTemplates(user)
