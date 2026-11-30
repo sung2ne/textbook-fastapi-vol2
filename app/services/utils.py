@@ -15,3 +15,11 @@ def normalize_phone(phone: str) -> str | None:
         return f"{digits[:3]}-{digits[3:7]}-{digits[7:]}"
 
     return phone  # 형식이 맞지 않으면 원본 반환
+
+def safe_next(next_url: str | None) -> str:
+    """로그인 뒤 이동할 주소가 이 사이트 안의 경로인지 확인 (아니면 홈)"""
+    if not next_url or not next_url.startswith("/"):
+        return "/"
+    if next_url.startswith("//") or "\\" in next_url:
+        return "/"
+    return next_url

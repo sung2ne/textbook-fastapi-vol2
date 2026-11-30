@@ -9,6 +9,10 @@ from app.models import UserCreate
 from app.services.auth import register_user, AuthError
 from app.services.utils import normalize_phone
 from app.services.validation import form_errors
+from app.models import UserLogin
+from app.services.auth import authenticate_user, AuthError
+from app.services.session import create_session, destroy_session
+from app.services.utils import safe_next
 
 router = APIRouter(tags=["auth"])
 
@@ -88,3 +92,72 @@ async def register(
             "phone": phone
         }
     )
+
+@router.get("/login")
+async def login_form(
+    request: Request,
+    message: str | None = None,
+    next: str | None = None,
+    templates = Depends(get_templates),
+    user = Depends(get_current_user_optional)
+):
+    """로그인 폼"""
+    if user:
+        return RedirectResponse(url="/", status_code=303)
+
+    messages = {
+        "registered": "회원가입이 완료되었습니다. 로그인해주세요.",
+        "logout": "로그아웃되었습니다."
+    }
+
+    return templates.TemplateResponse(
+        request,
+        "auth/login.html",
+        {
+            "message": messages.get(message),
+            "next": safe_next(next),
+            "errors": {}
+        }
+    )
+
+@router.post("/login")
+async def login(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    next: str = Form("/"),
+    session: Session = Depends(get_session),
+    templates = Depends(get_templates)
+):
+    """로그인 처리"""
+    # 가입할 때와 같은 규칙으로 이메일을 맞춤
+    email = email.strip().lower()
+    # 이 사이트 안의 경로가 아니면 홈으로 (열린 리다이렉트 방지)
+    next = safe_next(next)
+
+    try:
+        user_login = UserLogin(email=email, password=password)
+        user = authenticate_user(session, user_login)
+
+        # 세션 생성
+        response = RedirectResponse(url=next, status_code=303)
+        create_session(response, user.id)
+        return response
+
+    except AuthError as e:
+        return templates.TemplateResponse(
+            request,
+            "auth/login.html",
+            {
+                "errors": {"general": str(e)},
+                "email": email,
+                "next": next
+            }
+        )
+
+@router.post("/logout")
+async def logout(request: Request):
+    """로그아웃"""
+    response = RedirectResponse(url="/login?message=logout", status_code=303)
+    destroy_session(response)
+    return response
