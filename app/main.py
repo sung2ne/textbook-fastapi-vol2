@@ -62,3 +62,9 @@ async def health():
 app.include_router(admin_categories.router)
 
 app.include_router(admin_products.router)
+
+# 업로드 폴더가 없으면 StaticFiles가 시작할 때 오류를 내므로 먼저 만들어 둡니다
+Path(settings.UPLOAD_DIR).mkdir(exist_ok=True)
+
+# 업로드 폴더 서빙
+app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")

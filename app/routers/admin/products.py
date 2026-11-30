@@ -10,6 +10,11 @@ from app.crud import product as product_crud, category as category_crud  # categ
 from app.models import ProductCreate, ProductUpdate
 from app.services.validation import form_errors
 from app.templating import flash
+from fastapi import APIRouter, Depends, Request, UploadFile, File, HTTPException
+from app.dependencies import get_current_admin_user
+from app.crud import product as product_crud
+from app.models import ProductImage
+from app.services.image import save_image, delete_image
 
 router = APIRouter(prefix="/admin/products", tags=["admin-products"])
 
@@ -217,3 +222,46 @@ async def product_delete(
             session.rollback()
             flash(request, "주문·장바구니에 쓰인 상품은 삭제할 수 없습니다. 판매 중지를 사용하세요.", "danger")
     return RedirectResponse(url="/admin/products", status_code=303)
+
+@router.post("/{product_id}/images")
+async def upload_product_image(
+    request: Request,
+    product_id: int,
+    image: UploadFile = File(...),
+    session: Session = Depends(get_session),
+    admin = Depends(get_current_admin_user)
+):
+    """상품 이미지 업로드"""
+    product = product_crud.get_product(session, product_id)
+    if not product:
+        raise HTTPException(404, "상품을 찾을 수 없습니다")
+
+    # 이미지 저장
+    url = await save_image(image, folder="products")
+
+    # DB에 저장
+    product_image = ProductImage(
+        product_id=product_id,
+        url=url,
+        sort_order=len(product.images)
+    )
+    session.add(product_image)
+    session.commit()
+
+    return RedirectResponse(url=f"/admin/products/{product_id}/edit", status_code=303)
+
+@router.post("/{product_id}/images/{image_id}/delete")
+async def delete_product_image(
+    product_id: int,
+    image_id: int,
+    session: Session = Depends(get_session),
+    admin = Depends(get_current_admin_user)
+):
+    """상품 이미지 삭제"""
+    image = session.get(ProductImage, image_id)
+    if image and image.product_id == product_id:
+        delete_image(image.url)
+        session.delete(image)
+        session.commit()
+
+    return RedirectResponse(url=f"/admin/products/{product_id}/edit", status_code=303)

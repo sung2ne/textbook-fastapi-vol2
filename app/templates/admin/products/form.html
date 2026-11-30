@@ -74,4 +74,33 @@
     <button type="submit" class="btn btn-primary">저장</button>
     <a href="/admin/products" class="btn btn-secondary">취소</a>
 </form>
+
+{% if product %}
+<h3 class="mt-4">상품 이미지</h3>
+
+<div class="row mb-3">
+    {% for image in product.images %}
+    <div class="col-md-3 mb-3">
+        <div class="card">
+            <img src="{{ image.url }}" class="card-img-top" alt="">
+            <div class="card-body text-center">
+                <form method="post" action="/admin/products/{{ product.id }}/images/{{ image.id }}/delete">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                            onclick="return confirm('삭제하시겠습니까?')">
+                        삭제
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<form method="post" action="/admin/products/{{ product.id }}/images" enctype="multipart/form-data">
+    <div class="input-group" style="max-width: 400px;">
+        <input type="file" class="form-control" name="image" accept="image/*" required>
+        <button type="submit" class="btn btn-outline-primary">업로드</button>
+    </div>
+</form>
+{% endif %}
 {% endblock %}
