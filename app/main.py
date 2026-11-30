@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import settings
 from app.templating import templates
 from app.routers.admin import categories as admin_categories
+from app.routers.admin import products as admin_products
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -59,3 +60,5 @@ async def health():
 # PART 02의 연습용 라우트와 CSRF 함수는 지웠습니다.
 
 app.include_router(admin_categories.router)
+
+app.include_router(admin_products.router)
