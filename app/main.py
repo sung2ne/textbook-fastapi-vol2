@@ -20,6 +20,7 @@ from app.routers import cart
 from app.routers.cart import page_router as cart_page_router
 from app.routers import checkout
 from app.routers import orders
+from app.routers import payment
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -103,3 +104,5 @@ app.include_router(cart_page_router)
 app.include_router(checkout.router)
 
 app.include_router(orders.router)
+
+app.include_router(payment.router)
