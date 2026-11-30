@@ -1,13 +1,17 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.templating import templates
+from app.database import get_session
+from app.dependencies import get_templates
+from app.crud import product as product_crud, category as category_crud
+from app.routers import products
 from app.routers.admin import categories as admin_categories
 from app.routers.admin import products as admin_products
 
@@ -44,27 +48,40 @@ app.add_middleware(SessionMiddleware, secret_key=settings.SECRET_KEY)
 # 정적 파일
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+# 업로드 폴더가 없으면 StaticFiles가 시작할 때 오류를 내므로 먼저 만들어 둡니다
+Path(settings.UPLOAD_DIR).mkdir(exist_ok=True)
+
+# 업로드 폴더 서빙
+app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+
+app.include_router(products.router)
+app.include_router(admin_categories.router)
+app.include_router(admin_products.router)
+
 @app.get("/")
-async def home(request: Request):
+async def home(
+    request: Request,
+    session: Session = Depends(get_session),
+    templates = Depends(get_templates)
+):
     """홈 페이지"""
+    featured_products = product_crud.get_products(
+        session,
+        featured_only=True,
+        limit=4
+    )
+    categories = category_crud.get_categories(session)
+
     return templates.TemplateResponse(
         request,
         "index.html",
+        {
+            "featured_products": featured_products,
+            "categories": categories
+        }
     )
 
 @app.get("/health")
 async def health():
     """헬스 체크"""
     return {"status": "ok"}
-
-# PART 02의 연습용 라우트와 CSRF 함수는 지웠습니다.
-
-app.include_router(admin_categories.router)
-
-app.include_router(admin_products.router)
-
-# 업로드 폴더가 없으면 StaticFiles가 시작할 때 오류를 내므로 먼저 만들어 둡니다
-Path(settings.UPLOAD_DIR).mkdir(exist_ok=True)
-
-# 업로드 폴더 서빙
-app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
