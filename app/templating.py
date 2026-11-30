@@ -59,3 +59,31 @@ def get_flashed_messages(request: Request) -> list:
 
 # 템플릿에서 get_flashed_messages(request)를 쓸 수 있게 전역으로 등록
 templates.env.globals["get_flashed_messages"] = get_flashed_messages
+
+def status_text(status):
+    """주문 상태 한글"""
+    texts = {
+        "pending": "결제 대기",
+        "paid": "결제 완료",
+        "preparing": "배송 준비",
+        "shipping": "배송 중",
+        "delivered": "배송 완료",
+        "cancelled": "취소됨"
+    }
+    return texts.get(status.value if hasattr(status, 'value') else status, status)
+
+def status_badge(status):
+    """주문 상태 뱃지 클래스"""
+    badges = {
+        "pending": "bg-warning text-dark",
+        "paid": "bg-success",
+        "preparing": "bg-info",
+        "shipping": "bg-primary",
+        "delivered": "bg-secondary",
+        "cancelled": "bg-danger"
+    }
+    return badges.get(status.value if hasattr(status, 'value') else status, "bg-secondary")
+
+# 필터 등록
+templates.env.filters["status_text"] = status_text
+templates.env.filters["status_badge"] = status_badge
