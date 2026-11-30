@@ -3,6 +3,8 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
+from datetime import datetime
+from markupsafe import Markup, escape
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -11,3 +13,35 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 # 요청과 상관없는 값은 모든 템플릿에서 쓸 수 있게 전역으로 등록
 templates.env.globals["site_name"] = settings.SITE_NAME
+
+def format_price(value: int) -> str:
+    """가격 포맷 (1000 -> 1,000원)"""
+    return f"{value:,}원"
+
+def format_datetime(value: datetime, format: str = "%Y-%m-%d %H:%M") -> str:
+    """날짜 포맷"""
+    if value is None:
+        return ""
+    return value.strftime(format)
+
+def format_date(value: datetime) -> str:
+    """날짜만"""
+    return format_datetime(value, "%Y-%m-%d")
+
+# 템플릿에 필터 등록
+templates.env.filters["format_price"] = format_price
+templates.env.filters["format_datetime"] = format_datetime
+templates.env.filters["format_date"] = format_date
+
+def nl2br(value: str) -> Markup:
+    """줄바꿈을 <br>로 변환 (먼저 이스케이프)"""
+    return Markup("<br>").join(escape(value).splitlines())
+
+def format_phone(value: str) -> str:
+    """전화번호 포맷"""
+    if len(value) == 11:
+        return f"{value[:3]}-{value[3:7]}-{value[7:]}"
+    return value
+
+templates.env.filters["nl2br"] = nl2br
+templates.env.filters["format_phone"] = format_phone
