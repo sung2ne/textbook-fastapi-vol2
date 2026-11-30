@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # 결제
     TOSS_CLIENT_KEY: str = ""
     TOSS_SECRET_KEY: str = ""
+    TOSS_WEBHOOK_SECURITY_KEY: str = ""
+
+    # URL
+    BASE_URL: str = "http://localhost:8000"
 
 @lru_cache
 def get_settings() -> Settings:
