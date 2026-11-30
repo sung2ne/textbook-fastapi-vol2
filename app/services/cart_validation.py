@@ -13,11 +13,18 @@ def validate_cart(session: Session, cart: Cart) -> None:
 
     for item in cart.items:
         product = item.product
+        # 수량 확인
+        if item.quantity < 1:
+            errors.append(f"'{product.name}'의 수량이 올바르지 않습니다.")
+            continue
 
+        # 판매 중단 확인
         if not product.is_active:
             errors.append(f"'{product.name}' 상품이 판매 중지되었습니다.")
+        # 품절 확인
         elif product.stock <= 0:
             errors.append(f"'{product.name}'이 품절되었습니다.")
+        # 재고 부족 확인
         elif product.stock < item.quantity:
             errors.append(
                 f"'{product.name}' 재고가 부족합니다. "
