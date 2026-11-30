@@ -1,4 +1,5 @@
 from datetime import datetime
+from pydantic import EmailStr
 from sqlmodel import SQLModel, Field, Relationship
 from enum import Enum
 
@@ -29,10 +30,10 @@ class User(UserBase, table=True):
 
 class UserCreate(SQLModel):
     """회원가입"""
-    email: str
+    email: EmailStr  # 이메일 형식 검증
     password: str
-    name: str
-    phone: str | None = None
+    name: str = Field(min_length=1, max_length=100)
+    phone: str | None = Field(default=None, max_length=20)
 
 class UserUpdate(SQLModel):
     """회원정보 수정"""

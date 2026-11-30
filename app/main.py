@@ -14,6 +14,7 @@ from app.crud import product as product_crud, category as category_crud
 from app.routers import products
 from app.routers.admin import categories as admin_categories
 from app.routers.admin import products as admin_products
+from app.routers import auth
 
 # 경로 설정
 BASE_DIR = Path(__file__).resolve().parent
@@ -85,3 +86,5 @@ async def home(
 async def health():
     """헬스 체크"""
     return {"status": "ok"}
+
+app.include_router(auth.router)
