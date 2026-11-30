@@ -5,6 +5,7 @@ from fastapi.templating import Jinja2Templates
 from app.config import settings
 from datetime import datetime
 from markupsafe import Markup, escape
+from fastapi import Request
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -45,3 +46,16 @@ def format_phone(value: str) -> str:
 
 templates.env.filters["nl2br"] = nl2br
 templates.env.filters["format_phone"] = format_phone
+
+def flash(request: Request, message: str, category: str = "info"):
+    """플래시 메시지 추가 (category는 success, info, warning, danger)"""
+    messages = request.session.get("_messages", [])
+    messages.append({"message": message, "category": category})
+    request.session["_messages"] = messages
+
+def get_flashed_messages(request: Request) -> list:
+    """플래시 메시지 가져오기 (한 번만)"""
+    return request.session.pop("_messages", [])
+
+# 템플릿에서 get_flashed_messages(request)를 쓸 수 있게 전역으로 등록
+templates.env.globals["get_flashed_messages"] = get_flashed_messages
